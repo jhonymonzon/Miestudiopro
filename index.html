@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EstudioPro - Domina tu aprendizaje</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Estilos para la impresión/PDF */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area *, #ishikawa-preview, #ishikawa-preview *, #comparative-table, #comparative-table *, #map-preview, #map-preview * { visibility: visible; }
+            #print-area, #ishikawa-preview, #comparative-table, #map-preview {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: white !important;
+            }
+            .no-print { display: none !important; }
+            textarea, input { border: none !important; resize: none !important; outline: none !important; }
+        }
+
+        .timer-circle { transition: stroke-dashoffset 0.5s linear; }
+        .completed-task { text-decoration: line-through; color: #94a3b8; }
+        .coin-animation { animation: bounce 0.5s ease infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+        
+        .flashcard { perspective: 1000px; height: 200px; }
+        .flashcard-inner { transition: transform 0.6s; transform-style: preserve-3d; cursor: pointer; }
+        .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+        .flashcard-front, .flashcard-back {
+            backface-visibility: hidden;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; padding: 2rem; border-radius: 1.5rem;
+        }
+        .flashcard-back { transform: rotateY(180deg); }
+
+        /* Estilos específicos para el Diagrama de Ishikawa */
+        .ishikawa-spine { height: 4px; background: #1e293b; position: relative; margin: 100px 0; }
+        .ishikawa-head { 
+            position: absolute; right: -20px; top: -38px; 
+            width: 0; height: 0; 
+            border-top: 40px solid transparent; border-bottom: 40px solid transparent; border-left: 60px solid #1e293b; 
+        }
+        .ishikawa-bone-up { position: absolute; width: 2px; height: 80px; background: #64748b; transform: rotate(45deg); transform-origin: bottom; }
+        .ishikawa-bone-down { position: absolute; width: 2px; height: 80px; background: #64748b; transform: rotate(-45deg); transform-origin: top; }
+
+        /* Estilos para Mapa Conceptual */
+        .map-node { border: 2px solid #6366f1; padding: 10px; border-radius: 12px; min-width: 100px; text-align: center; }
+        .map-line { width: 2px; height: 30px; background: #cbd5e1; margin: 0 auto; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-20">
+
+    <!-- Navegación -->
+    <nav class="sticky top-0 z-50 bg-indigo-600 text-white shadow-lg no-print">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-bold flex items-center gap-2 cursor-pointer" onclick="showSection('home')">
+                <i class="fas fa-graduation-cap"></i> EstudioPro
+            </h1>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-1 bg-indigo-700 px-3 py-1 rounded-full">
+                    <i class="fas fa-coins text-yellow-400 coin-animation"></i>
+                    <span id="nav-coins" class="font-bold">0</span>
+                </div>
+                <div class="hidden lg:flex gap-6 ml-4">
+                    <button onclick="showSection('home')" class="hover:text-indigo-200 transition">Inicio</button>
+                    <button onclick="showSection('pomodoro')" class="hover:text-indigo-200 transition">Pomodoro</button>
+                    <button onclick="showSection('feynman')" class="hover:text-indigo-200 transition">Feynman</button>
+                    <button onclick="showSection('community')" class="hover:text-indigo-200 transition">Comunidad</button>
+                    <button onclick="showSection('library')" class="hover:text-indigo-200 transition">Biblioteca</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-8">
+        
+        <!-- SECCIÓN: INICIO -->
+        <section id="home" class="space-y-8 animate-fade-in no-print">
+            <div class="grid md:grid-cols-3 gap-6">
+                <!-- Perfil -->
+                <div class="md:col-span-1 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 text-2xl">
+                            <i class="fas fa-user-graduate"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg">Tú (Estudiante)</h3>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-slate-500" id="user-rank">Novato</span>
+                                <span class="text-xs bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full font-bold">
+                                    <i class="fas fa-heart"></i> <span id="user-hearts">0</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-bold text-slate-400 uppercase">
+                            <span>Nivel <span id="user-level">1</span></span>
+                            <span id="user-xp">0 / 100 XP</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+                            <div id="xp-bar" class="bg-indigo-500 h-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Desafíos -->
+                <div class="md:col-span-2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                        <i class="fas fa-bolt text-yellow-500"></i> Desafíos de Hoy
+                    </h3>
+                    <div id="daily-challenges" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN: POMODORO -->
+        <section id="pomodoro" class="hidden animate-fade-in no-print">
+            <div class="grid lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-3xl shadow-xl p-8 text-center border border-slate-100">
+                    <h2 class="text-2xl font-bold mb-6 text-slate-700">Temporizador</h2>
+                    <div class="relative w-64 h-64 mx-auto mb-8">
+                        <svg class="w-full h-full transform -rotate-90">
+                            <circle cx="128" cy="128" r="120" stroke="currentColor" stroke-width="8" fill="transparent" class="text-slate-100"></circle>
+                            <circle id="timer-progress" cx="128" cy="128" r="120" stroke="currentColor" stroke-width="8" fill="transparent" stroke-dasharray="753.98" stroke-dashoffset="0" class="text-red-500 transition-all duration-1000"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="timer-display" class="text-5xl font-mono font-bold">25:00</span>
+                        </div>
+                    </div>
+                    <button id="timer-btn" onclick="toggleTimer()" class="px-8 py-3 bg-red-500 text-white rounded-full font-bold shadow-lg">Comenzar</button>
+                </div>
+                <div class="bg-white rounded-3xl shadow-xl p-8 border border-slate-100">
+                    <h2 class="text-2xl font-bold mb-6 text-slate-700">Tareas</h2>
+                    <div class="flex gap-2 mb-6">
+                        <input type="text" id="task-input" placeholder="Nueva tarea..." class="flex-1 p-3 rounded-xl border border-slate-200">
+                        <button onclick="addTask()" class="bg-indigo-600 text-white p-3 rounded-xl"><i class="fas fa-plus"></i></button>
+                    </div>
+                    <ul id="task-list" class="space-y-3"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN: BIBLIOTECA -->
+        <section id="library" class="hidden animate-fade-in space-y-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+                <h2 class="text-2xl font-bold">Recursos de Aprendizaje</h2>
+                <div class="flex flex-wrap gap-2 bg-white p-1 rounded-2xl shadow-sm border border-slate-100">
+                    <button onclick="switchLibTab('overview')" id="btn-overview" class="px-4 py-2 rounded-xl bg-indigo-100 text-indigo-700 font-bold text-sm">Resumen</button>
+                    <button onclick="switchLibTab('cornell')" id="btn-cornell" class="px-4 py-2 rounded-xl text-slate-600 font-bold text-sm">Cornell</button>
+                    <button onclick="switchLibTab('ishikawa')" id="btn-ishikawa" class="px-4 py-2 rounded-xl text-slate-600 font-bold text-sm">Organizadores</button>
+                    <button onclick="switchLibTab('flashcards')" id="btn-flashcards" class="px-4 py-2 rounded-xl text-slate-600 font-bold text-sm">Flashcards</button>
+                </div>
+            </div>
+
+            <!-- Overview -->
+            <div id="lib-overview" class="grid md:grid-cols-4 gap-6 no-print">
+                <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4"><i class="fas fa-columns"></i></div>
+                    <h3 class="font-bold mb-1">Método Cornell</h3>
+                    <p class="text-xs text-slate-500 mb-4">Estructura tus apuntes para un repaso rápido.</p>
+                    <button onclick="switchLibTab('cornell')" class="text-indigo-600 font-bold text-sm">Usar →</button>
+                </div>
+                <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center mb-4"><i class="fas fa-project-diagram"></i></div>
+                    <h3 class="font-bold mb-1">Organizadores</h3>
+                    <p class="text-xs text-slate-500 mb-4">Analiza problemas y compara conceptos.</p>
+                    <button onclick="switchLibTab('ishikawa')" class="text-emerald-600 font-bold text-sm">Crear →</button>
+                </div>
+                <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-pink-100 text-pink-600 rounded-xl flex items-center justify-center mb-4"><i class="fas fa-clone"></i></div>
+                    <h3 class="font-bold mb-1">Flashcards</h3>
+                    <p class="text-xs text-slate-500 mb-4">Memorización activa mediante tarjetas.</p>
+                    <button onclick="switchLibTab('flashcards')" class="text-pink-600 font-bold text-sm">Repasar →</button>
+                </div>
+            </div>
+
+            <!-- Cornell Tool -->
+            <div id="lib-cornell" class="hidden animate-fade-in">
+                <div class="flex justify-between items-center mb-4 no-print">
+                    <h3 class="font-bold text-slate-600">Editor Cornell</h3>
+                    <button onclick="exportToPDF()" class="bg-slate-900 text-white px-4 py-2 rounded-xl font-bold flex items-center gap-2"><i class="fas fa-file-pdf"></i> PDF</button>
+                </div>
+                <div id="print-area" class="bg-white p-8 md:p-12 rounded-3xl shadow-lg border border-slate-200">
+                    <input type="text" id="cornell-title" placeholder="TÍTULO DEL APUNTE" class="text-3xl font-bold w-full outline-none mb-8 border-b-2 border-slate-100">
+                    <div class="grid grid-cols-12 gap-0 border-2 border-slate-900 min-h-[500px]">
+                        <div class="col-span-4 border-r-2 border-slate-900 p-4 bg-slate-50/50">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-4">Claves / Preguntas</label>
+                            <textarea class="w-full h-full bg-transparent outline-none resize-none"></textarea>
+                        </div>
+                        <div class="col-span-8 p-4">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-4">Notas detalladas</label>
+                            <textarea class="w-full h-full bg-transparent outline-none resize-none"></textarea>
+                        </div>
+                    </div>
+                    <div class="mt-4 border-2 border-slate-900 p-4">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-2">Resumen</label>
+                        <textarea class="w-full h-32 bg-indigo-50/30 outline-none resize-none"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Organizadores Visuales Tool -->
+            <div id="lib-ishikawa" class="hidden animate-fade-in space-y-6">
+                <div class="flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+                    <div class="flex gap-2">
+                        <button onclick="switchOrgTool('ish')" class="bg-slate-100 px-4 py-2 rounded-xl text-sm font-bold text-slate-600" id="btn-org-ish">Ishikawa</button>
+                        <button onclick="switchOrgTool('comp')" class="bg-slate-100 px-4 py-2 rounded-xl text-sm font-bold text-slate-600" id="btn-org-comp">Comparativo</button>
+                        <button onclick="switchOrgTool('map')" class="bg-slate-100 px-4 py-2 rounded-xl text-sm font-bold text-slate-600" id="btn-org-map">Mapa Conceptual</button>
+                    </div>
+                    <button onclick="window.print()" class="bg-emerald-600 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2"><i class="fas fa-file-pdf"></i> Exportar a PDF</button>
+                </div>
+
+                <!-- Ishikawa Editor -->
+                <div id="tool-ish" class="grid lg:grid-cols-4 gap-4 no-print">
+                    <div class="lg:col-span-1 bg-white p-4 rounded-2xl border border-slate-200 space-y-4">
+                        <p class="font-bold text-slate-700 text-sm">Configuración Ishikawa</p>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase text-slate-400">Problema/Efecto</label>
+                            <input type="text" id="ish-effect" oninput="updateIshikawa()" placeholder="Ej: Bajo rendimiento" class="w-full p-2 bg-slate-50 rounded-lg outline-none border border-slate-100 mt-1">
+                        </div>
+                        <div class="space-y-3">
+                            <p class="text-[10px] font-bold uppercase text-slate-400 border-b pb-1">Causas Principales</p>
+                            <input type="text" id="ish-c1" oninput="updateIshikawa()" placeholder="Categoría 1" class="w-full p-2 text-xs bg-slate-50 rounded-lg outline-none">
+                            <input type="text" id="ish-c2" oninput="updateIshikawa()" placeholder="Categoría 2" class="w-full p-2 text-xs bg-slate-50 rounded-lg outline-none">
+                            <input type="text" id="ish-c3" oninput="updateIshikawa()" placeholder="Categoría 3" class="w-full p-2 text-xs bg-slate-50 rounded-lg outline-none">
+                            <input type="text" id="ish-c4" oninput="updateIshikawa()" placeholder="Categoría 4" class="w-full p-2 text-xs bg-slate-50 rounded-lg outline-none">
+                        </div>
+                    </div>
+                    <div id="ishikawa-preview" class="lg:col-span-3 bg-white p-12 rounded-3xl border border-slate-200 shadow-sm relative min-h-[450px]">
+                        <div class="ishikawa-spine mt-40">
+                            <div class="ishikawa-head"></div>
+                            <div id="effect-label" class="absolute -right-4 top-1/2 transform -translate-y-1/2 translate-x-full bg-slate-800 text-white px-4 py-2 font-bold rounded-lg">PROBLEMA</div>
+                            <div class="ishikawa-bone-up" style="left: 20%;"><div id="c1-label" class="absolute -top-10 left-0 -translate-x-1/2 font-bold text-slate-700">Categoría 1</div></div>
+                            <div class="ishikawa-bone-up" style="left: 60%;"><div id="c3-label" class="absolute -top-10 left-0 -translate-x-1/2 font-bold text-slate-700">Categoría 3</div></div>
+                            <div class="ishikawa-bone-down" style="left: 40%;"><div id="c2-label" class="absolute top-10 left-0 -translate-x-1/2 font-bold text-slate-700">Categoría 2</div></div>
+                            <div class="ishikawa-bone-down" style="left: 80%;"><div id="c4-label" class="absolute top-10 left-0 -translate-x-1/2 font-bold text-slate-700">Categoría 4</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cuadro Comparativo Editor -->
+                <div id="tool-comp" class="hidden no-print">
+                    <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm" id="comparative-table">
+                        <h4 class="text-xl font-bold mb-6 text-center border-b pb-4">CUADRO COMPARATIVO</h4>
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr id="comp-header">
+                                    <th class="border-2 border-slate-800 p-2 text-xs uppercase bg-slate-50">Variables</th>
+                                    <th class="border-2 border-slate-800 p-2"><input type="text" placeholder="Concepto A" class="w-full text-center font-bold outline-none bg-transparent"></th>
+                                    <th class="border-2 border-slate-800 p-2"><input type="text" placeholder="Concepto B" class="w-full text-center font-bold outline-none bg-transparent"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="comp-body">
+                                <tr>
+                                    <td class="border-2 border-slate-800 p-2 bg-slate-50"><input type="text" placeholder="Variable 1" class="w-full outline-none bg-transparent font-semibold"></td>
+                                    <td class="border-2 border-slate-800 p-2"><textarea class="w-full h-20 outline-none resize-none text-sm"></textarea></td>
+                                    <td class="border-2 border-slate-800 p-2"><textarea class="w-full h-20 outline-none resize-none text-sm"></textarea></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <button onclick="addRow()" class="mt-4 text-indigo-600 font-bold text-sm no-print"><i class="fas fa-plus"></i> Añadir fila de comparación</button>
+                    </div>
+                </div>
+
+                <!-- Mapa Conceptual Editor -->
+                <div id="tool-map" class="hidden no-print">
+                    <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm min-h-[500px]" id="map-preview">
+                        <div class="flex flex-col items-center gap-4">
+                            <div class="map-node bg-indigo-600 text-white font-bold w-64 shadow-lg">
+                                <input type="text" placeholder="Tema Central" class="bg-transparent text-white text-center w-full outline-none placeholder:text-indigo-300">
+                            </div>
+                            <div class="map-line"></div>
+                            <div class="map-node bg-indigo-50 border-indigo-200 text-indigo-800 font-semibold w-48 italic">
+                                <input type="text" placeholder="Conector (ej: se divide en)" class="bg-transparent text-center w-full outline-none text-sm">
+                            </div>
+                            <div class="map-line"></div>
+                            <div class="flex justify-center gap-12 w-full mt-2">
+                                <div class="flex flex-col items-center">
+                                    <div class="map-node border-slate-200 bg-white w-40">
+                                        <textarea placeholder="Subconcepto A" class="bg-transparent text-center w-full outline-none text-xs h-12"></textarea>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <div class="map-node border-slate-200 bg-white w-40">
+                                        <textarea placeholder="Subconcepto B" class="bg-transparent text-center w-full outline-none text-xs h-12"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flashcards -->
+            <div id="lib-flashcards" class="hidden space-y-6 no-print">
+                <div class="bg-white p-6 rounded-3xl border border-slate-100 flex gap-4">
+                    <input type="text" id="fc-front" placeholder="Pregunta" class="flex-1 p-3 bg-slate-50 rounded-xl outline-none">
+                    <input type="text" id="fc-back" placeholder="Respuesta" class="flex-1 p-3 bg-slate-50 rounded-xl outline-none">
+                    <button onclick="addFlashcard()" class="bg-pink-500 text-white px-6 rounded-xl font-bold">Añadir</button>
+                </div>
+                <div id="flashcards-grid" class="grid md:grid-cols-3 gap-6"></div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN: COMUNIDAD -->
+        <section id="community" class="hidden animate-fade-in no-print">
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6">
+                <h2 class="text-xl font-bold mb-6">Ranking de Estudiantes</h2>
+                <div id="leaderboard-body" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN: FEYNMAN -->
+        <section id="feynman" class="hidden animate-fade-in no-print">
+            <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-100">
+                <h2 class="text-2xl font-bold mb-4">Método Feynman</h2>
+                <textarea rows="8" class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200" placeholder="Explica tu tema aquí..."></textarea>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Notificaciones -->
+    <div id="message-box" class="fixed bottom-4 right-4 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-2xl transform translate-y-32 transition-transform duration-300 z-[100] flex items-center gap-3 no-print">
+        <span id="message-text"></span>
+    </div>
+
+    <script>
+        let state = {
+            coins: 0, xp: 0, level: 1, xpToNext: 100, hearts: 0,
+            tasks: [],
+            flashcards: [{ id: 1, front: "¿Qué es Ishikawa?", back: "Diagrama de espina de pescado para causas y efectos." }],
+            leaderboard: [
+                { name: "Sofía", xp: 4500, avatar: "bg-pink-400" },
+                { name: "Tú", xp: 0, isUser: true, avatar: "bg-indigo-600" }
+            ]
+        };
+
+        function showSection(id) {
+            ['home', 'pomodoro', 'feynman', 'library', 'community'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'community') renderLeaderboard();
+        }
+
+        function switchLibTab(tab) {
+            ['lib-overview', 'lib-cornell', 'lib-ishikawa', 'lib-flashcards'].forEach(t => document.getElementById(t).classList.add('hidden'));
+            document.getElementById(`lib-${tab}`).classList.remove('hidden');
+            
+            const tabs = ['overview', 'cornell', 'ishikawa', 'flashcards'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`btn-${t}`);
+                if(t === tab) {
+                    btn.classList.add('bg-indigo-100', 'text-indigo-700');
+                    btn.classList.remove('text-slate-600');
+                } else {
+                    btn.classList.remove('bg-indigo-100', 'text-indigo-700');
+                    btn.classList.add('text-slate-600');
+                }
+            });
+        }
+
+        function switchOrgTool(tool) {
+            ['ish', 'comp', 'map'].forEach(t => document.getElementById(`tool-${t}`).classList.add('hidden'));
+            document.getElementById(`tool-${tool}`).classList.remove('hidden');
+
+            ['ish', 'comp', 'map'].forEach(t => {
+                const btn = document.getElementById(`btn-org-${t}`);
+                if(t === tool) {
+                    btn.classList.replace('bg-slate-100', 'bg-emerald-100');
+                    btn.classList.replace('text-slate-600', 'text-emerald-700');
+                } else {
+                    btn.classList.replace('bg-emerald-100', 'bg-slate-100');
+                    btn.classList.replace('text-emerald-700', 'text-slate-600');
+                }
+            });
+        }
+
+        function addRow() {
+            const body = document.getElementById('comp-body');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="border-2 border-slate-800 p-2 bg-slate-50"><input type="text" placeholder="Variable" class="w-full outline-none bg-transparent font-semibold"></td>
+                <td class="border-2 border-slate-800 p-2"><textarea class="w-full h-20 outline-none resize-none text-sm"></textarea></td>
+                <td class="border-2 border-slate-800 p-2"><textarea class="w-full h-20 outline-none resize-none text-sm"></textarea></td>
+            `;
+            body.appendChild(row);
+        }
+
+        function updateIshikawa() {
+            document.getElementById('effect-label').textContent = document.getElementById('ish-effect').value || 'PROBLEMA';
+            document.getElementById('c1-label').textContent = document.getElementById('ish-c1').value || 'Categoría 1';
+            document.getElementById('c2-label').textContent = document.getElementById('ish-c2').value || 'Categoría 2';
+            document.getElementById('c3-label').textContent = document.getElementById('ish-c3').value || 'Categoría 3';
+            document.getElementById('c4-label').textContent = document.getElementById('ish-c4').value || 'Categoría 4';
+        }
+
+        function exportToPDF() {
+            window.print();
+            addRewards(5, 10);
+        }
+
+        function addFlashcard() {
+            const f = document.getElementById('fc-front').value;
+            const b = document.getElementById('fc-back').value;
+            if(f && b) {
+                state.flashcards.push({ id: Date.now(), front: f, back: b });
+                document.getElementById('fc-front').value = '';
+                document.getElementById('fc-back').value = '';
+                renderFlashcards();
+                addRewards(5, 15);
+            }
+        }
+
+        function renderFlashcards() {
+            const grid = document.getElementById('flashcards-grid');
+            grid.innerHTML = state.flashcards.map(card => `
+                <div class="flashcard w-full" onclick="this.classList.toggle('flipped')">
+                    <div class="flashcard-inner w-full h-full relative">
+                        <div class="flashcard-front absolute inset-0 bg-white border border-slate-200 shadow-sm font-bold text-slate-700">
+                            ${card.front}
+                        </div>
+                        <div class="flashcard-back absolute inset-0 bg-pink-600 text-white shadow-lg italic">
+                            ${card.back}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderLeaderboard() {
+            const body = document.getElementById('leaderboard-body');
+            body.innerHTML = state.leaderboard.map((u, i) => `
+                <div class="flex items-center justify-between p-4 ${u.isUser ? 'bg-indigo-50 rounded-2xl border border-indigo-100' : ''}">
+                    <div class="flex items-center gap-4">
+                        <span class="font-bold text-slate-300">#${i+1}</span>
+                        <div class="w-10 h-10 ${u.avatar} rounded-full"></div>
+                        <span class="font-bold text-slate-700">${u.name}</span>
+                    </div>
+                    <span class="font-mono text-indigo-600 font-bold">${u.isUser ? state.xp : u.xp} XP</span>
+                </div>
+            `).join('');
+        }
+
+        function addRewards(c, x) {
+            state.coins += c;
+            state.xp += x;
+            if(state.xp >= state.xpToNext) {
+                state.level++;
+                state.xp -= state.xpToNext;
+                state.xpToNext += 50;
+                showMessage("🌟 ¡NUEVO NIVEL!");
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('nav-coins').textContent = state.coins;
+            document.getElementById('user-level').textContent = state.level;
+            document.getElementById('user-xp').textContent = `${state.xp} / ${state.xpToNext} XP`;
+            document.getElementById('xp-bar').style.width = `${(state.xp/state.xpToNext)*100}%`;
+            document.getElementById('user-hearts').textContent = state.hearts;
+        }
+
+        function showMessage(text) {
+            const box = document.getElementById('message-box');
+            document.getElementById('message-text').textContent = text;
+            box.classList.remove('translate-y-32');
+            setTimeout(() => box.classList.add('translate-y-32'), 3000);
+        }
+
+        // Pomodoro logic
+        let timeLeft = 1500;
+        let timerId = null;
+        function toggleTimer() {
+            if(timerId) {
+                clearInterval(timerId);
+                timerId = null;
+                document.getElementById('timer-btn').textContent = "Comenzar";
+            } else {
+                timerId = setInterval(() => {
+                    timeLeft--;
+                    const m = Math.floor(timeLeft/60);
+                    const s = timeLeft%60;
+                    document.getElementById('timer-display').textContent = `${m}:${s < 10 ? '0'+s : s}`;
+                    if(timeLeft <= 0) {
+                        clearInterval(timerId);
+                        addRewards(20, 100);
+                        showMessage("🏆 ¡Sesión completada!");
+                    }
+                }, 1000);
+                document.getElementById('timer-btn').textContent = "Pausar";
+            }
+        }
+
+        updateUI();
+        switchOrgTool('ish'); // Default tool
+    </script>
+</body>
+</html>
